@@ -1,70 +1,95 @@
-const emojis = ['🍎', '🍌', '🍒', '🍇', '🍉', '🍋', '🍍', '🥝'];
-let cards = [...emojis, ...emojis]; // duplicate for pairs
-cards.sort(() => Math.random() - 0.5); // shuffle
-
+const emojis = ["🍎", "🍌", "🍒", "🍇", "🍉", "🍋", "🍍", "🥝"];
 const gameContainer = document.querySelector(".game-container");
 const status = document.getElementById("status");
+const restartButton = document.getElementById("restart");
 
 let firstCard = null;
 let secondCard = null;
 let lockBoard = false;
 let matches = 0;
+let mismatchTimer = null;
 
-// Create cards
-cards.forEach(emoji => {
-  const card = document.createElement("div");
-  card.classList.add("card");
-  card.dataset.emoji = emoji;
-  card.textContent = "❓";
-  card.addEventListener("click", flipCard);
-  gameContainer.appendChild(card);
-});
+function shuffle(items) {
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
 
-function flipCard() {
-  if (lockBoard || this === firstCard) return;
-  
-  this.classList.add("flipped");
-  this.textContent = this.dataset.emoji;
+function resetTurn() {
+  firstCard = null;
+  secondCard = null;
+  lockBoard = false;
+}
+
+function flipCard(event) {
+  const card = event.currentTarget;
+  if (lockBoard || card === firstCard || card.classList.contains("matched")) return;
+
+  card.classList.add("flipped");
+  card.textContent = card.dataset.emoji;
+  card.setAttribute("aria-label", `Revealed ${card.dataset.emoji}`);
 
   if (!firstCard) {
-    firstCard = this;
+    firstCard = card;
     return;
   }
 
-  secondCard = this;
+  secondCard = card;
   lockBoard = true;
 
-  checkMatch();
-}
-
-function checkMatch() {
   if (firstCard.dataset.emoji === secondCard.dataset.emoji) {
-    disableCards();
+    firstCard.classList.add("matched");
+    secondCard.classList.add("matched");
+    firstCard.setAttribute("aria-label", `Matched ${firstCard.dataset.emoji}`);
+    secondCard.setAttribute("aria-label", `Matched ${secondCard.dataset.emoji}`);
+    firstCard.disabled = true;
+    secondCard.disabled = true;
     matches++;
-    if (matches === emojis.length) {
-      status.textContent = "🎉 You won!";
-    }
-  } else {
-    unflipCards();
+    status.textContent = matches === emojis.length
+      ? "🎉 You won! All pairs matched."
+      : `Great match! ${matches} of ${emojis.length} pairs found.`;
+    resetTurn();
+    return;
   }
-}
 
-function disableCards() {
-  firstCard.removeEventListener("click", flipCard);
-  secondCard.removeEventListener("click", flipCard);
-  resetBoard();
-}
-
-function unflipCards() {
-  setTimeout(() => {
-    firstCard.classList.remove("flipped");
-    secondCard.classList.remove("flipped");
-    firstCard.textContent = "❓";
-    secondCard.textContent = "❓";
-    resetBoard();
+  const cardA = firstCard;
+  const cardB = secondCard;
+  mismatchTimer = setTimeout(() => {
+    [cardA, cardB].forEach(item => {
+      item.classList.remove("flipped");
+      item.textContent = "❓";
+      item.setAttribute("aria-label", "Hidden card");
+    });
+    mismatchTimer = null;
+    resetTurn();
   }, 1000);
 }
 
-function resetBoard() {
-  [firstCard, secondCard, lockBoard] = [null, null, false];
+function startGame() {
+  if (mismatchTimer !== null) {
+    clearTimeout(mismatchTimer);
+    mismatchTimer = null;
+  }
+
+  resetTurn();
+  matches = 0;
+  status.textContent = "Find all matching pairs!";
+  gameContainer.replaceChildren();
+
+  shuffle([...emojis, ...emojis]).forEach((emoji, index) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "card";
+    card.dataset.emoji = emoji;
+    card.textContent = "❓";
+    card.setAttribute("aria-label", `Hidden card ${index + 1}`);
+    card.addEventListener("click", flipCard);
+    gameContainer.appendChild(card);
+  });
 }
+
+restartButton.addEventListener("click", startGame);
+startGame();
